@@ -93,6 +93,7 @@ type FormValues = z.infer<typeof formSchema>
 
 export default function UploadPage() {
   const [files, setFiles] = useState<File[]>([])
+  const [isSubmitting, setIsSubmitting] = useState(false) // stops double-clicks creating duplicate projects
   const router = useRouter()
 
   const form = useForm<FormValues>({
@@ -157,6 +158,8 @@ export default function UploadPage() {
   //   });
   // }
   async function onSubmit(values: FormValues) {
+    if (isSubmitting) return; // already creating this project
+    setIsSubmitting(true);
     try {
       const formattedValues = {
         ...values,
@@ -250,6 +253,7 @@ export default function UploadPage() {
       if (error instanceof Error) errorMessage = error.message;
       console.error(error);
       toast({ title: "Error", description: errorMessage, variant: "destructive" });
+      setIsSubmitting(false); // let the user try again after an error
     }
   }
 
@@ -438,7 +442,9 @@ export default function UploadPage() {
                 <Button type="button" variant="outline" onClick={() => router.push("/projects")}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Back to Projects
                 </Button>
-                <Button type="submit">Create Project</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Creating project..." : "Create Project"}
+                </Button>
               </div>
             </form>
           </Form>
