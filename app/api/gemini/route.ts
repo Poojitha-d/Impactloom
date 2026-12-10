@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { generateText } from "@/lib/gemini";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 
-// Model can be changed from Vercel (GEMINI_MODEL) without editing code
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 async function getProjectChunks(projectId: string) {
   const documents = await prisma.documents.findMany({
@@ -44,8 +41,6 @@ export async function POST(req: Request) {
 
     const relevantChunks = await getProjectChunks(project.id);
 
-    // Initialize Gemini model
-    const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
 
     // Generate responses
     const overviewPrompt = `
@@ -61,7 +56,7 @@ export async function POST(req: Request) {
 
 
 
-    const overview = await model.generateContent(overviewPrompt);
+    const overview = await generateText(overviewPrompt);
 
     const analysisPrompt = `
     YOU ARE AN AI ASSISTANT SPECIALIZING IN CORPORATE SOCIAL RESPONSIBILITY (CSR) ANALYSIS.
@@ -153,7 +148,7 @@ export async function POST(req: Request) {
     - Develop strategic partnerships.
     - Implement a sustainability plan.
 `;
-    const analysis = await model.generateContent(analysisPrompt);
+    const analysis = await generateText(analysisPrompt);
 
     const reportPrompt = `
     You are an AI assistant specializing in **Corporate Social Responsibility (CSR) and ESG reporting**.  
@@ -207,13 +202,13 @@ export async function POST(req: Request) {
     Do not include any extra text or explanations. Only output the numerical scores as separate lines.
   `;
 
-    const report = await model.generateContent(reportPrompt);
+    const report = await generateText(reportPrompt);
 
 
     return NextResponse.json({
-      overview: overview.response.text(),
-      analysis: analysis.response.text(),
-      report: report.response.text(),
+      overview,
+      analysis,
+      report,
     });
 
   } catch (error: any) {

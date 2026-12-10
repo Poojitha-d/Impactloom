@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { generateText } from "@/lib/gemini";
 import { writeFile, readFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 
-const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-flash-latest";
-const API_KEY = process.env.GEMINI_API_KEY as string;
 // Vercel's file system is read-only except the temp folder, so the backup copy goes there.
 // The results page reads the matches from the browser first (see matchmaking-results/page.tsx).
 const FILE_PATH = path.join(os.tmpdir(), 'match_results.json');
@@ -22,12 +20,6 @@ export async function POST(request: Request) {
     if (!companyName || !csrGoals || !resources) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
-
-    const genAI = new GoogleGenerativeAI(API_KEY);
-    const model = genAI.getGenerativeModel({
-      model: MODEL_NAME,
-      generationConfig: { responseMimeType: "application/json" },
-    });
 
     const prompt = `
       You are an AI specializing in CSR matchmaking. Given a company's CSR goals and resources, suggest three business matches.
@@ -65,8 +57,7 @@ export async function POST(request: Request) {
       - **Challenges**: ${challenges || "Not specified"}
     `;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
+    const responseText = await generateText(prompt, { responseMimeType: "application/json" });
 
     console.log("🔍 Gemini Raw Response:", responseText);
 
