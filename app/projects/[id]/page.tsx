@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, DollarSign, Users, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Calendar, IndianRupee, Users, Sparkles, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -139,6 +139,10 @@ interface Message {
   const [stakeholders, setStakeholders] = useState<Stakeholder[]>([]);
   const [selectedStakeholder, setSelectedStakeholder] = useState("");
   const [stakeholderType, setStakeholderType] = useState("");
+  const [addingStakeholder, setAddingStakeholder] = useState(false);
+  const [projectReviews, setProjectReviews] = useState<
+    { review_id: string; stakeholder_name: string; stakeholder_type: string; review: string }[]
+  >([]);
 
 
   useEffect(() => {
@@ -194,13 +198,28 @@ interface Message {
     fetchStakeholders();
   }, []);
 
+  // Stakeholders linked to this project and the reviews they have written
+  async function fetchProjectReviews() {
+    try {
+      const res = await fetch(`/api/reviews?projectId=${params.id}`);
+      if (res.ok) setProjectReviews(await res.json());
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+    }
+  }
+
+  useEffect(() => {
+    fetchProjectReviews();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id]);
+
   async function handleAddStakeholder() {
     if (!selectedStakeholder || !stakeholderType) {
       alert("Please select a stakeholder and type.");
       return;
     }
 
-    setLoading(true);
+    setAddingStakeholder(true);
 
     try {
       const response = await fetch("/api/routes", {
@@ -213,17 +232,19 @@ interface Message {
         }),
       });
 
+      const result = await response.json();
       if (response.ok) {
-        alert("Stakeholder added successfully!");
-        setSelectedStakeholder("");
-        setStakeholderType("");
+        alert(result.message || "Stakeholder added successfully!");
+        fetchProjectReviews();
       } else {
-        console.error("Error adding stakeholder:", await response.json());
+        console.error("Error adding stakeholder:", result);
+        alert("Could not add the stakeholder. Please try again.");
       }
     } catch (error) {
       console.error("Error:", error);
+      alert("Could not add the stakeholder. Please try again.");
     } finally {
-      setLoading(false);
+      setAddingStakeholder(false);
     }
   }
 
@@ -277,18 +298,20 @@ interface Message {
     };
 
 
+    // Real numbers from the reviews table
+    const submittedCount = projectReviews.filter((r) => r.review && r.review.trim() !== "").length;
+    const pendingCount = projectReviews.length - submittedCount;
     const reviewsData = [
-      { name: "Positive", value: 70 },
-      { name: "Neutral", value: 20 },
-      { name: "Negative", value: 10 },
+      { name: "Reviews submitted", value: submittedCount },
+      { name: "Awaiting review", value: pendingCount },
     ];
   
     const COLORS = ["#00C49F", "#FFBB28", "#FF4D4D"];
   
     const sentimentData = [
-      { name: "Total Reviews", reviews: 100 },
-      { name: "Positive Reviews", reviews: 70 },
-      { name: "Negative Reviews", reviews: 10 },
+      { name: "Stakeholders", reviews: projectReviews.length },
+      { name: "Submitted", reviews: submittedCount },
+      { name: "Pending", reviews: pendingCount },
     ];
     
   
@@ -339,8 +362,8 @@ interface Message {
               </CardHeader>
               <CardContent>
                 <div className="flex items-center">
-                  <DollarSign className="h-8 w-8 text-primary mr-2" />
-                  <span className="text-2xl font-bold">${project.budget.toLocaleString()}</span>
+                  <IndianRupee className="h-8 w-8 text-primary mr-2" />
+                  <span className="text-2xl font-bold">₹{project.budget.toLocaleString("en-IN")}</span>
                 </div>
               </CardContent>
             </Card>
@@ -353,7 +376,7 @@ interface Message {
               <CardContent>
                 <div className="flex items-center">
                   <Calendar className="h-6 w-6 text-primary mr-2" />
-                  <span>{new Date(project.start_date).toLocaleDateString()} - {new Date(project.end_date).toLocaleDateString()}</span>
+                  <span>{new Date(project.start_date).toLocaleDateString("en-IN")} - {new Date(project.end_date).toLocaleDateString("en-IN")}</span>
                 </div>
               </CardContent>
             </Card>
@@ -366,7 +389,7 @@ interface Message {
               <CardContent>
                 <div className="flex items-center">
                   <Users className="h-8 w-8 text-primary mr-2" />
-                  <span className="text-2xl font-bold">{project.beneficiaries.toLocaleString()}</span>
+                  <span className="text-2xl font-bold">{project.beneficiaries.toLocaleString("en-IN")}</span>
                 </div>
               </CardContent>
             </Card>
@@ -705,11 +728,11 @@ interface Message {
         <div className="space-y-4">
           <Select onValueChange={setSelectedStakeholder}>
             <SelectTrigger>
-              <SelectValue placeholder="Adithya Nangarath" />
+              <SelectValue placeholder="Select a stakeholder" />
             </SelectTrigger>
             <SelectContent>
               {stakeholders.map((stakeholder) => (
-                <SelectItem key={stakeholder.id} value={stakeholder.stakeholder_name}>
+                <SelectItem key={stakeholder.id} value={stakeholder.id}>
                   {stakeholder.stakeholder_name}
                 </SelectItem>
               ))}
@@ -729,22 +752,38 @@ interface Message {
             </SelectContent>
           </Select>
 
-          <GradientBorderButton className="mt-4" onClick={handleAddStakeholder}>
-            Add Stakeholder
+          <GradientBorderButton className="mt-4" onClick={handleAddStakeholder} disabled={addingStakeholder}>
+            {addingStakeholder ? "Adding..." : "Add Stakeholder"}
           </GradientBorderButton>
         </div>
       </CardContent>
     </Card>
     <Card>
         <CardHeader>
-          <CardTitle>Stakeholder Review</CardTitle>
-          <CardDescription>Insights from stakeholder feedback</CardDescription>
+          <CardTitle>Stakeholder Reviews</CardTitle>
+          <CardDescription>Feedback submitted by this project's stakeholders</CardDescription>
         </CardHeader>
         <CardContent>
+          {projectReviews.length === 0 ? (
+            <p className="text-gray-400 mb-6">No stakeholders added to this project yet.</p>
+          ) : (
+            <div className="space-y-3 mb-6">
+              {projectReviews.map((r) => (
+                <div key={r.review_id} className="p-3 rounded-md bg-gray-800">
+                  <p className="font-semibold text-white">
+                    {r.stakeholder_name} <span className="text-sm text-gray-400">({r.stakeholder_type})</span>
+                  </p>
+                  <p className="text-gray-300 mt-1">
+                    {r.review && r.review.trim() !== "" ? r.review : <em className="text-gray-500">Review not submitted yet</em>}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Sentiment Pie Chart */}
             <div className="flex flex-col items-center">
-              <h3 className="text-lg font-semibold">Sentiment Analysis</h3>
+              <h3 className="text-lg font-semibold">Review Status</h3>
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie data={reviewsData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70}>

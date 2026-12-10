@@ -26,6 +26,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    // Already linked? Don't create a duplicate row
+    const existing = await prisma.reviews.findFirst({ where: { stakeholder_id, project_id } });
+    if (existing) {
+      return NextResponse.json({ ...existing, message: "This stakeholder is already added to the project." }, { status: 200 });
+    }
+
     const newReview = await prisma.reviews.create({
       data: {
         stakeholder_id,

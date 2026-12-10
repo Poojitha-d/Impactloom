@@ -12,7 +12,10 @@ export default function Header({ isLoggedIn }: { isLoggedIn: boolean }) {
   if (!isLoggedIn) return null
 
   const handleSignOut = () => {
-    // Here you would typically handle the sign out logic
+    // Forget the logged-in stakeholder
+    try {
+      localStorage.removeItem("stakeholderId")
+    } catch {}
     router.push("/")
   }
 
@@ -20,7 +23,7 @@ export default function Header({ isLoggedIn }: { isLoggedIn: boolean }) {
     <header className="bg-card text-card-foreground shadow-md">
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <Link href="/projects" className="text-2xl font-bold text-primary text-white">
+          <Link href="/projects_stake" className="text-2xl font-bold text-primary text-white">
             ImpactLoom
           </Link>
         </motion.div>

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
   try {
     const result = await pool.query(
-      `SELECT p.id, p.project_name
+      `SELECT DISTINCT p.id, p.project_name
        FROM reviews r
        JOIN projects p ON r.project_id = p.id
        WHERE r.stakeholder_id = $1`,
