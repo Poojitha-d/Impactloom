@@ -5,9 +5,8 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 
-if (!GEMINI_API_KEY) {
-  throw new Error("GEMINI_API_KEY is missing.");
-}
+// Model can be changed from Vercel (GEMINI_MODEL) without editing code
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
@@ -33,6 +32,10 @@ async function getProjectChunks(projectId: string) {
 
 export async function POST(req: Request) {
   try {
+    if (!GEMINI_API_KEY) {
+      return NextResponse.json({ error: "GEMINI_API_KEY is missing on the server." }, { status: 500 });
+    }
+
     const { project } = await req.json();
 
     if (!project) {
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
     const relevantChunks = await getProjectChunks(project.id);
 
     // Initialize Gemini model
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+    const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
 
     // Generate responses
     const overviewPrompt = `
@@ -213,7 +216,12 @@ export async function POST(req: Request) {
       report: report.response.text(),
     });
 
-  } catch (error) {
-    return NextResponse.json({ error: "Error generating Gemini response" }, { status: 500 });
+  } catch (error: any) {
+    // Log the real reason so it shows in Vercel -> Logs, and send it to the browser too
+    console.error("Gemini route error:", error);
+    return NextResponse.json(
+      { error: "Error generating Gemini response", details: error?.message || String(error) },
+      { status: 500 }
+    );
   }
 }

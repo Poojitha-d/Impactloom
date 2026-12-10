@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // Initialize Gemini AI with the API key
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY as string);
-const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || "gemini-flash-latest" });
 
 export async function POST(req: NextRequest) {
   try {
@@ -42,8 +42,11 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ answer: data.candidates[0]?.content?.parts[0]?.text || "No valid response." });
-  } catch (error) {
-    console.error("Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  } catch (error: any) {
+    console.error("Chatbot route error:", error);
+    return NextResponse.json(
+      { error: "Internal Server Error", details: error?.message || String(error) },
+      { status: 500 }
+    );
   }
 }
