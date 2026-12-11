@@ -48,3 +48,5 @@ npx prisma generate
 yarn dev
 # or
 npm run dev
+# or
+Platform : https://impactloom.vercel.app/
